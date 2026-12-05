@@ -7,11 +7,11 @@ Martin & Vennin (2016) のスクイーズパラメータの方程式 (30)–(32)
 ```bash
 cargo build --release
 ./target/release/desitter                                # out/desitter.csv、out/summary_desitter.txt
-./target/release/inflation m2phi2 1e-10                  # out/<model>.csv、out/summary_<model>.txt（model: m2phi2 | starobinsky（R²）| starobinsky92 | eps_usr | eps_usr_long（eps_usr を出てから 50 e-fold 後まで）| eps_usr_in（USR の間に出る k）| eps_usr_early（USR の 8 e-fold 前に出る k）| cs_const | cs_step | cs_none、引数 2 は rtol。eps_usr_in・eps_usr_early は Raveendran ら 2022 との比較用、tex/models.tex の 6.2 節）
+./target/release/inflation m2phi2 1e-10                  # out/<model>.csv、out/summary_<model>.txt（model: m2phi2 | starobinsky（R²）| starobinsky92 | eps_usr | eps_usr_long（eps_usr を出てから 50 e-fold 後まで）| starobinsky_usr（R² に V 一定の区間）| eps_usr_in（USR の間に出る k）| eps_usr_early（USR の 8 e-fold 前に出る k）| cs_const | cs_step | cs_none、引数 2 は rtol。eps_usr_in・eps_usr_early は Raveendran ら 2022 との比較用、tex/models.tex の 6.2 節）
 ./target/release/exact_c -2                              # z'/z = −c/η の厳密解との比べ（c = 1 が de Sitter、−2 が厳密な USR）
 uv run -q --with matplotlib python -I plot_desitter.py   # fig/desitter.png
 uv run -q --with matplotlib python -I plot_figures.py      # fig/rpt_<model>.png・discord_models.png・compare_models.png
-uv run -q --with matplotlib python -I plot_article.py      # fig/article_models.png（記事の図：quadratic・Starobinsky R²・USR を重ねた ε_H・ε_2・δ）
+uv run -q --with matplotlib python -I plot_article.py      # fig/article_models.png（記事の図：article_models.png に ε_H・ε_2・δ、article_potentials.png にポテンシャル）
 ```
 
 ## 中身
@@ -73,3 +73,6 @@ uv run -q --with matplotlib python -I plot_article.py      # fig/article_models.
 - V ∝ (1 − e^{−√(2/3)φ})²、φ0 = 6。k は ε₁ = 1 の 50 e-fold 前に出る（ε₁ ≈ 2e−4）
 - 終わりの r = 54.1160847144（同じ q の de Sitter では 49.287）、δ = 155.59（de Sitter 141.66）。rtol 1e−8・1e−10・1e−12 で 3e−10 以内。Mukhanov–Sasaki を直接解いた結果との r の相対差は最大 3.7e−8
 - eps_usr_long（USR を出てから 50 e-fold 後まで）：終わりの r = 43.390、de Sitter 49.997 との差 −6.61 は eps_usr と同じ
+- starobinsky_usr：R² の V に、V が一定の区間 [φ1, φ1 + L] を挟む（ψ = φ − clip(φ − φ1)、V = V_R²(ψ)、端は幅 1e−4 でなめらかに）。φ1 = 5.03、L = 0.00962（入る時の |φ_N|/3 ≈ 0.0096 のすぐ手前）。USR（ε₂ < −3）は出てから 3.11〜4.98 e-fold、ε_H の最小 5.6e−9
+  - 区間を出ると ε_H がスローロールの値に戻り、そのとき ε₂ が最大 +23 になる。終わりの r = 53.660（de Sitter 49.288、区間なしの R² 54.116）。rtol 1e−8・1e−10・1e−12 で 2e−7 以内、Mukhanov–Sasaki 直接との r の相対差 4e−8
+  - L は鋭く効く：0.0094→USR 2.0 e-fold、0.0096 を越えると場がほぼ止まり、USR の後に数十 e-fold 余分にかかる

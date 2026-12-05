@@ -174,6 +174,51 @@ fn starobinsky_r2() -> Potential {
     }
 }
 
+/// ln(1 + e^x) を桁あふれなく
+fn softplus(x: f64) -> f64 {
+    x.max(0.0) + (-x.abs()).exp().ln_1p()
+}
+
+fn sigmoid(x: f64) -> f64 {
+    1.0 / (1.0 + (-x).exp())
+}
+
+// R² の Starobinsky に、V が一定の区間 [φ1, φ1 + L] を挟んだモデル。
+// ψ(φ) = φ − R(φ − φ1)、R(x) は x を [0, L] に幅 δ でなめらかに切り詰めたもの。V(φ) = V_R²(ψ(φ))。
+// 区間の外では V_R² をずらしただけ、区間の中では ψ = φ1 で一定。場は大きい φ から転がり込み、区間で USR になる。
+// 区間の幅 L は、入る時の速さ |φ_N| のほぼ 1/3（摩擦だけで止まりきる距離）より少し短く取る。
+const SU_PHI1: f64 = 5.03;
+const SU_L: f64 = 0.00962;
+const SU_DELTA: f64 = 1e-4;
+
+fn starobinsky_usr() -> Potential {
+    let a = (2.0f64 / 3.0).sqrt();
+    let clip = |x: f64| SU_DELTA * (softplus(x / SU_DELTA) - softplus((x - SU_L) / SU_DELTA));
+    let dclip = |x: f64| sigmoid(x / SU_DELTA) - sigmoid((x - SU_L) / SU_DELTA);
+    let psi = move |p: f64| p - clip(p - SU_PHI1);
+    Potential {
+        name: "starobinsky_usr",
+        v: Box::new(move |p| (1.0 - (-a * psi(p)).exp()).powi(2)),
+        dv: Box::new(move |p| {
+            let e = (-a * psi(p)).exp();
+            2.0 * a * e * (1.0 - e) * (1.0 - dclip(p - SU_PHI1))
+        }),
+        phi_init: 6.0,
+        v0: 0.0,
+        plan: Box::new(|m, s| {
+            let n_end = crossing(m, s, 300.0, |n, y| m.eps1(n, y) - 1.0);
+            (n_end - 50.0, n_end)
+        }),
+        marks: Box::new(|m, s| {
+            // ε₂ が −3 を下に越える所と、上に越えて戻る所
+            let n0 = crossing(m, s, 300.0, |n, y| -3.0 - m.eps2(n, y));
+            let n1 = crossing(m, s, 300.0, |n, y| if n < n0 + 0.1 { -1.0 } else { m.eps2(n, y) + 3.0 });
+            vec![n0, n1]
+        }),
+        describe: format!("V ∝ (1 − e^{{−√(2/3)ψ}})², ψ = φ − clip(φ − φ1), φ1 = {SU_PHI1}, L = {SU_L}, δ = {SU_DELTA}, φ0 = 6, k は ε₁ = 1 の 50 e-fold 前に出る"),
+    }
+}
+
 /// log cosh x を桁あふれなく
 fn log_cosh(x: f64) -> f64 {
     let a = x.abs();
@@ -391,6 +436,7 @@ fn main() -> std::io::Result<()> {
         "m2phi2" => Box::new(m2phi2()),
         "starobinsky92" => Box::new(starobinsky92()),
         "starobinsky" => Box::new(starobinsky_r2()),
+        "starobinsky_usr" => Box::new(starobinsky_usr()),
         "eps_usr" => Box::new(EpsUsr {
             name: "eps_usr", eps_sr: 1e-3, usr: Some((10.0, 12.5, 0.1)), cs: (1.0, 1.0, 0.0, 1.0), exit: 7.0, end: 24.5,
         }),
