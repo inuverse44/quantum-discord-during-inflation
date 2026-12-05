@@ -4,6 +4,7 @@
 !/README.md
 !/numerics/
 !/tex/
+!/lean/
 numerics/target/
 numerics/out/
 tex/*
