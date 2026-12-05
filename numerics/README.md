@@ -11,6 +11,7 @@ cargo build --release
 ./target/release/exact_c -2                              # z'/z = −c/η の厳密解との比べ（c = 1 が de Sitter、−2 が厳密な USR）
 uv run -q --with matplotlib python -I plot_desitter.py   # fig/desitter.png
 uv run -q --with matplotlib python -I plot_figures.py      # fig/rpt_<model>.png・discord_models.png・compare_models.png
+uv run -q --with matplotlib python -I plot_article.py      # fig/article_models.png（記事の図：3 モデルの ε_H・ε_2・δ）
 ```
 
 ## 中身
