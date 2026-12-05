@@ -1,0 +1,702 @@
+\documentclass[a4paper,11pt]{ltjsarticle}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{longtable,booktabs,array}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=NavyBlue,citecolor=RoyalBlue,urlcolor=NavyBlue}
+\graphicspath{{../numerics/fig/}}
+\newcommand{\Nx}{N-N_{\mathrm{exit}}}
+
+\title{インフレーションのスクイーズパラメータの数値計算\\模型ごとの結果の整理}
+\author{}
+\date{2026年12月5日}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Martin と Vennin~\cite{MartinVennin2016} のスクイーズパラメータの方程式を、e-fold 数 $N$ で書き直して数値的に解いた。
+単一場で 2 次の作用の範囲では、方程式に入る背景の量は $q = c_s k/(aH)$ と $g = 1 + \epsilon_2/2 - s/2$ の 2 つだけである。
+本稿では、de Sitter、$m^2\phi^2$、Starobinsky (1992) の折れ線ポテンシャル、$\epsilon_H(N)$ を直接与える ultra-slow-roll (USR)、音速 $c_s$ が一定の場合と段差をもつ場合を、$g$ の形で分類して整理する。
+超ホライズンでは $g$ の符号がスクイーズ角 $\varphi_k$ の安定点を決め、$g>0$ では $r_k$ が $g$ の積分だけ増え、$g<0$ の区間では $\varphi_k$ が回る間に $r_k$ が減る。
+音速の段差では、$r_k$ の増分が演算子の定義に用いる振動数 $\omega$ の選び方に依存し、$\omega = c_s k$ では $\tfrac12\ln(c_{s,1}/c_{s,2})$、$\omega = k$ では $\ln(c_{s,1}/c_{s,2})$ となる。
+\end{abstract}
+\clearpage
+\tableofcontents
+\clearpage
+
+\section{序論}
+宇宙の大規模構造の種は、インフレーション中に引き伸ばされた量子ゆらぎであると考えられている。
+Martin と Vennin~\cite{MartinVennin2016} は、波数 $\pm\boldsymbol{k}$ のモードの組が two-mode squeezed state になること、その量子ディスコードがスクイーズパラメータ $r_k$ だけで決まることを示した。
+同論文は $r_k$、スクイーズ角 $\varphi_k$、回転角 $\theta_k$ の方程式 (30)--(32) を与え、de Sitter 時空の厳密解 (33)--(35) を示す。
+de Sitter 以外の時空では厳密解が知られていない。
+
+本稿の目的は、de Sitter 以外の背景で $(r_k, \varphi_k, \theta_k)$ がどう振る舞うかを数値計算で調べ、その結果を背景の量 $g$ の形で分類することである。
+本稿は Qiita の記事の下書きの前に読む資料であり、記事の本文には含めない計算と検算の詳細もここに記録する。
+計算は Rust、図は matplotlib で作成した。
+
+\section{用語と記号}
+\begin{longtable}{|p{0.22\linewidth}|p{0.70\linewidth}|}
+\hline
+記号・用語 & 意味 \\ \hline\endhead
+$N$ & e-fold 数。$dN = H\,dt$、$a \propto e^{N}$ である \\ \hline
+$N_{\mathrm{exit}}$ & 波数 $k$ のモードが音のホライズンを出る時刻。$c_s k = aH$ で定める \\ \hline
+$H$ & Hubble パラメータ \\ \hline
+$\epsilon_H$ & 第 1 スローロールパラメータ $\epsilon_H = -d\ln H/dN$ \\ \hline
+$\epsilon_2$ & 第 2 スローロールパラメータ $\epsilon_2 = d\ln\epsilon_H/dN$ \\ \hline
+$c_s$ & 曲率ゆらぎの音速。標準的なスカラー場では $c_s = 1$ である \\ \hline
+$s$ & 音速の変化率 $s = d\ln c_s/dN$ \\ \hline
+$z$ & Mukhanov--Sasaki 変数 $v = z\zeta$ の係数。$z = a\sqrt{2\epsilon_H}/c_s$（$M_{\mathrm{pl}}=1$）\\ \hline
+$q$ & $q = c_s k/(aH)$。ホライズンの内側で $q \gg 1$、外側で $q \ll 1$ である \\ \hline
+$g$ & スクイーズの結合の強さ $g = 1 + \epsilon_2/2 - s/2$（\ref{sec:eq} 節）\\ \hline
+$\omega$ & 生成・消滅演算子を定義する振動数。本稿の主な計算は $\omega = c_s k$ を用いる \\ \hline
+$r_k,\ \varphi_k,\ \theta_k$ & スクイーズパラメータ、スクイーズ角、回転角~\cite[式 (24)--(25)]{MartinVennin2016} \\ \hline
+$\delta_k$ & 量子ディスコード（単位はビット）~\cite[式 (44)]{MartinVennin2016} \\ \hline
+SR & スローロール。$\epsilon_H \ll 1$、$|\epsilon_2| \ll 1$ の状態 \\ \hline
+USR & ultra-slow-roll。ポテンシャルの勾配が無視でき、$\epsilon_2 \simeq -6$ となる状態 \\ \hline
+超ホライズン & $q \ll 1$ の領域 \\ \hline
+\end{longtable}
+
+\section{方程式}\label{sec:eq}
+\subsection{e-fold 数で書いたスクイーズの方程式}
+論文の方程式 (30)--(32) は共形時間 $\eta$ で書かれている。
+$d\eta = dN/(aH)$ を用いて $N$ で書き直すと、次の 3 本を得る（導出は付録 \ref{app:ham}--\ref{app:g}）。
+\begin{align}
+\frac{dr_k}{dN} &= -g\cos 2\varphi_k, \label{eq:r}\\
+\frac{d\varphi_k}{dN} &= -q + g\coth 2r_k\,\sin 2\varphi_k, \label{eq:phi}\\
+\frac{d\theta_k}{dN} &= q - g\tanh r_k\,\sin 2\varphi_k. \label{eq:theta}
+\end{align}
+背景の情報は $q$ と $g$ の 2 つだけを通して入る。
+$q$ は振動の速さを与え、$g$ はスクイーズを生む結合の強さを与える。
+$\theta_k$ は \eqref{eq:r}--\eqref{eq:phi} の右辺に現れないので、$r_k$ と $\varphi_k$ の振る舞いは \eqref{eq:r}--\eqref{eq:phi} だけで決まる。
+
+\subsection{結合 \texorpdfstring{$g$}{g} の中身}
+音速 $c_s$ を含む 2 次の作用~\cite{GarrigaMukhanov1999} では、論文のハミルトニアン~\cite[式 (11)]{MartinVennin2016} の $k^2$ が $c_s^2k^2$ に置き換わり、$z = a\sqrt{2\epsilon_H}/c_s$ となる。
+このとき
+\begin{equation}
+\frac{z'}{z} = aH\left(1 + \frac{\epsilon_2}{2} - s\right) \label{eq:zpz}
+\end{equation}
+である（$'$ は $\eta$ 微分）。
+演算子を $\omega = c_s k$ で定義すると、$\omega$ の時間変化 $\omega'/(2\omega) = aH\,s/2$ がスクイーズの結合に加わる。
+\eqref{eq:zpz} とこの項を足して $aH$ で割ると
+\begin{equation}
+g = 1 + \frac{\epsilon_2}{2} - \frac{s}{2} \label{eq:g}
+\end{equation}
+を得る（付録 \ref{app:g}）。$c_s = 1$ では $s = 0$ であり、$g = 1 + \epsilon_2/2$ となる。
+de Sitter では $g = 1$、SR では $g \simeq 1$、USR では $\epsilon_2 \simeq -6$ より $g \simeq -2$ である。
+
+\subsection{超ホライズンでの振る舞い}\label{sec:superhorizon}
+$q \ll 1$ では \eqref{eq:phi} の $-q$ が無視でき、$r_k \gg 1$ では $\coth 2r_k \simeq 1$ である。
+このとき \eqref{eq:phi} は $d\varphi_k/dN \simeq g\sin 2\varphi_k$ となり、$\varphi_k = 0$ と $\varphi_k = \pi/2$ が固定点である。
+$\varphi_k = \pi/2 + \Delta$ と置いて 1 次まで展開すると $d\Delta/dN = -2g\Delta$、$\varphi_k = \Delta$ と置くと $d\Delta/dN = 2g\Delta$ を得る。
+したがって、固定点の安定性は $g$ の符号で決まる。
+\begin{itemize}
+\item $g > 0$ では $\varphi_k = \pi/2$ が安定である。\eqref{eq:r} より $dr_k/dN = g$ であり、$r_k$ は $g$ の積分だけ増える。
+\item $g < 0$ では $\varphi_k = 0$ が安定である。$\varphi_k = 0$ に達した後は $dr_k/dN = -g = |g|$ であり、$r_k$ は増える。
+\end{itemize}
+$g$ の符号が変わった直後は、$\varphi_k$ がまだ前の固定点の近くにある。
+その間は $dr_k/dN = -|g|$ であり、$r_k$ は減る。
+前の固定点からのずれ $\Delta$ は小さいため、$\varphi_k$ が回り始めるまでに時間がかかり、その間の $r_k$ の減少が大きくなる。
+付録 \ref{app:rot} では、$\varphi_k$ が回る間 $e^{2r_k}\sin2\varphi_k$ がほぼ保たれることを示し、減少量がホライズンを出てから $g$ が負になるまでの e-fold 数の約半分であることを導く。
+
+\subsection{量子ディスコード}
+量子ディスコードは $r_k$ だけの関数である~\cite[式 (44)]{MartinVennin2016}。
+\begin{equation}
+\delta_k = \cosh^2 r_k\log_2\cosh^2 r_k - \sinh^2 r_k\log_2\sinh^2 r_k. \label{eq:discord}
+\end{equation}
+$r_k \gg 1$ では $\delta_k \simeq (2r_k - 2\ln 2 + 1)/\ln 2$ であり、$r_k$ が 1 増えると $\delta_k$ は約 2.9 ビット増える（付録 \ref{app:discord}）。
+このため、本稿の模型の比較は $r_k$ の比較に帰着する。
+
+\section{方法}
+\subsection{数値解法}
+背景（$\ln H$ と $\ln\epsilon_H$、またはスカラー場とその微分）と $(r_k, \varphi_k, \theta_k)$ を、$N$ について連立して解いた。
+解法は 3 段の Radau IIA 法（5 次、陰的）であり、刻み幅は 1 歩と半歩 2 歩の差から決めた。
+相対許容誤差は $10^{-10}$、絶対許容誤差は $10^{-12}$ である。
+解き始めは $q = 100$（$\Nx = -\ln 100 \simeq -4.6$）であり、初期値はその $q$ での de Sitter の厳密解~\cite[式 (33)--(35)]{MartinVennin2016} とした（導出は付録 \ref{app:ds}）。
+
+\subsection{検算}
+表~\ref{tab:check} の 4 つの検算を行った。
+2 番目の検算は $g<0$ の場合の \eqref{eq:r}--\eqref{eq:theta} を、4 番目の検算は \eqref{eq:g} の導出そのものを確認する。
+4 番目の検算では、スクイーズの方程式を使わずに Mukhanov--Sasaki 方程式を場と運動量 $(v_k, p_k)$ について解き、0.25 e-fold ごとに $(v_k, p_k)$ から読んだ $r_k$ と比べた。
+
+\begin{table}[!htb]
+\centering
+\caption{検算の一覧。誤差は $r_k$ の相対誤差の最大である。}\label{tab:check}
+\begin{tabular}{lll}
+\toprule
+検算 & 比べる相手 & 誤差 \\
+\midrule
+de Sitter & 厳密解 & $6.8\times10^{-10}$ \\
+厳密な USR（$z \propto \eta^2$）& 厳密解 & $6.5\times10^{-10}$ \\
+$c_s = 0.1$ で一定 & $k \to c_s k$ とした de Sitter の厳密解 & $1.2\times10^{-10}$ \\
+全模型 & Mukhanov--Sasaki 方程式の直接の解 & $2.8\times10^{-8}$〜$1.6\times10^{-7}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+厳密な USR の解は次のように得た。
+$z'/z = -c/\eta$ とすると、$c = 1$（de Sitter）と $c = -2$（$z \propto \eta^2$）のどちらでも $z''/z = 2/\eta^2$ であり、モード関数は同じ Bunch--Davies 解である。
+異なるのは運動量だけであり、$x = k\eta$ として Bogoliubov 係数
+\begin{equation}
+u_k = \tfrac12 e^{-ix}\left[2 - \frac{(2-c)i}{x} + \frac{c-1}{x^2}\right],\qquad
+w_k = \tfrac12 e^{ix}\left[\frac{1-c}{x^2} + \frac{ic}{x}\right]
+\end{equation}
+を得る。$c = 1$ で論文の解 (33)--(35) に戻る（導出は付録 \ref{app:exact}）。
+
+\subsection{模型}
+表~\ref{tab:models} の 7 つの背景を用いた。
+パラメータは図を見やすくするために選んだ値であり、観測に合わせた値ではない。
+
+\begin{table}[!htb]
+\centering
+\caption{用いた背景。$\Nx$ は音のホライズンを出た後の e-fold 数である。}\label{tab:models}
+\small
+\begin{tabular}{p{0.20\linewidth}p{0.47\linewidth}p{0.22\linewidth}}
+\toprule
+模型 & 設定 & $g$ の形 \\
+\midrule
+de Sitter & $\epsilon_H = 0$ & $g = 1$ \\
+$m^2\phi^2$ & $V = m^2\phi^2/2$、$\phi_0 = 17$。インフレーション終了の 50 e-fold 前に出る $k$ & $g \simeq 1$、終わりに増える \\
+Starobinsky (1992) & $V$ は折れ線~\cite{Starobinsky1992}。勾配 $A_+/V_0 = \sqrt2\times10^{-2}$、$A_-/A_+ = 10^{-3}$、折れ目の幅 $10^{-5}$。折れ目の 3 e-fold 前に出る $k$ & 折れ目の後に $g \simeq -2$ \\
+$\epsilon_H(N)$ を与える USR & $\epsilon_H = 10^{-3}$ の SR、$\Nx = 3$〜$5.5$ で $\epsilon_2 = -6$（幅 0.1 の tanh）& $3 \le \Nx \le 5.5$ で $g = -2$ \\
+$c_s$ 一定 & $c_s = 0.1$、$\epsilon_H = 10^{-12}$ & $g = 1$、$q$ だけ変わる \\
+$c_s$ の段差 & $\epsilon_H = 10^{-3}$、$\Nx = 3$ で $c_s$ が $1 \to 0.1$（幅 0.1 の tanh）& 段差で正の山 \\
+$c_s$ の段差なし & 上と同じで $c_s = 1$ のまま（比べる相手）& $g \simeq 1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Starobinsky の模型では、折れ目で勾配が $A_+$ から $A_-$ に急に小さくなる。
+場は折れ目を越えた時点の速度を保ったまま進み、Hubble 摩擦で減速する。
+この減速の間は勾配が無視でき、USR となる。
+場の速度は $e^{-3N}$ で減るので、USR は $\ln(A_+/A_-)/3 = 2.30$ e-fold 続き、$\epsilon_H$ は $(A_-/A_+)^2 = 10^{-6}$ 倍になる。
+数値計算でも、USR の区間は $\Nx = 3.00$ から $5.30$ までであった（導出は付録 \ref{app:sb}）。
+
+\section{結果}
+\subsection{終点の値}
+表~\ref{tab:end} に各模型の終点の $r_k$ と $\delta_k$ を示す。
+比べる相手は、同じ $q$ での de Sitter の厳密解、または段差のない模型である。
+相対許容誤差を $10^{-8}$、$10^{-10}$、$10^{-12}$ と変えても、終点の $r_k$ の差は $4\times10^{-8}$ 以下であった。
+
+\begin{table}[!htb]
+\centering
+\caption{終点の $r_k$ と $\delta_k$。比べる相手の列は、同じ $q$ の de Sitter の厳密解、$c_s$ の段差では段差なしの模型である。}\label{tab:end}
+\begin{tabular}{lrrrr}
+\toprule
+模型 & 終点の $\Nx$ & $r_k$ & 比べる相手の $r_k$ & $\delta_k$ \\
+\midrule
+$m^2\phi^2$ & 50.0 & 52.305 & 47.566 & 150.36 \\
+Starobinsky (1992) & 15.0 & 4.931 & 15.000 & 13.67 \\
+$\epsilon_H(N)$ を与える USR & 17.5 & 10.890 & 17.497 & 30.87 \\
+$c_s$ 一定 & 15.0 & 15.000 & 15.000 & 42.72 \\
+$c_s$ の段差 & 15.0 & 16.152 & 15.000 & 46.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{\texorpdfstring{$g \simeq 1$}{g ≃ 1}：スローロール}
+$m^2\phi^2$ では、$r_k$ が同じ $q$ の de Sitter より 4.74 大きくなった。
+内訳は次の 2 つである。
+ホライズンを出てから終わりまでに $|\phi_N| = \sqrt{2\epsilon_H}$ が 9.98 倍になり、$z$ が $a$ より余分に伸びる（$\ln 9.98 = 2.30$）。
+また $H$ が 0.0877 倍になり、$1/q$ の伸びが $a$ の伸びより小さくなる（$-\ln 0.0877 = 2.43$）。
+両者の和 4.73 は差 4.74 と一致する（導出は付録 \ref{app:m2}）。
+
+\subsection{\texorpdfstring{$g < 0$}{g < 0}：USR}
+図~\ref{fig:eps} に $\epsilon_H$ と $g$ を、図~\ref{fig:compare} に $r_k$ と $\delta_k$ を示す。
+USR に入ると $g \simeq -2$ となり、\ref{sec:superhorizon} 節のとおり $\varphi_k$ が $\pi/2$ から 0 へ回るまで $r_k$ が減った。
+USR の後は $g$ が正に戻るが、$\varphi_k$ は 0 の近くにあるので、$r_k$ は再び減る。
+Starobinsky の模型では $r_k$ は $\Nx = 10.1$ で最小値 0.104 をとり、$\varphi_k$ が $\pi/2$ へ戻った後に再び増えた。
+終点の $r_k$ は de Sitter より Starobinsky の模型で 10.07、$\epsilon_H(N)$ を与える USR で 6.61 小さい。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{epsilon_models.png}
+\caption{$\epsilon_H$ と $g$。灰の破線は USR の始まりと終わりである。}\label{fig:eps}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{compare_models.png}
+\caption{$r_k$ と $\delta_k$ の模型間の比較。}\label{fig:compare}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{rpt_starobinsky92.png}
+\caption{Starobinsky (1992) の模型の $r_k$、$\varphi_k$、$\theta_k$。実線が数値解、点線が同じ $q$ の de Sitter の厳密解である。}\label{fig:sb}
+\end{figure}
+
+\subsection{\texorpdfstring{$q$}{q} だけの変化：音速が一定}
+$c_s = 0.1$ で一定の場合、$s = 0$ であり $g$ は de Sitter と同じである。
+$q = c_s k/(aH)$ で $k$ が $c_s k$ に置き換わるだけなので、解は $k \to c_s k$ とした de Sitter の厳密解に一致する。
+数値解と厳密解の $r_k$ の相対誤差の最大は $1.2\times10^{-10}$ であった（図~\ref{fig:csconst}）。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{rpt_cs_const.png}
+\caption{$c_s = 0.1$ で一定の場合の $r_k$、$\varphi_k$、$\theta_k$。}\label{fig:csconst}
+\end{figure}
+
+\subsection{\texorpdfstring{$g$}{g} の正の山：音速の段差}
+$c_s$ が $1 \to 0.1$ と減る間、$s < 0$ であり、\eqref{eq:g} の $-s/2$ が $g$ を最大 6 まで押し上げた（図~\ref{fig:csstep}）。
+超ホライズンでは $\varphi_k = \pi/2$ が保たれ、\ref{sec:superhorizon} 節より $r_k$ の増分は $g$ の山の面積
+\begin{equation}
+\Delta r_k = \int\left(-\frac{s}{2}\right)dN = \frac12\ln\frac{c_{s,1}}{c_{s,2}} = \frac12\ln 10 = 1.1513 \label{eq:dr}
+\end{equation}
+となる（付録 \ref{app:step}）。
+数値計算では、終点の $r_k$ は段差なしの模型より 1.1527 大きく、\eqref{eq:dr} と 0.1\% で一致した。
+USR と異なり $g$ は負にならないので、$\varphi_k$ は回らず、$r_k$ は単調に増える。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{cs_step.png}
+\caption{音速の段差。$c_s$、$g$、$r_k$、$\delta_k$。点線は段差なしの模型、灰の破線は段差の位置である。}\label{fig:csstep}
+\end{figure}
+
+\subsection{演算子の定義と \texorpdfstring{$r_k$}{r\_k}}
+生成・消滅演算子は $a = (\sqrt{\omega}\,v + ip/\sqrt{\omega})/\sqrt2$ で定義される。
+$\omega = c_s k$ と $\omega = k$ の 2 つの定義は、パラメータ
+\begin{equation}
+\rho = \frac12\ln\frac{1}{c_s}
+\end{equation}
+の Bogoliubov 変換 $a_{c_s k} = \cosh\rho\,a_k - \sinh\rho\,a^\dagger_{-k}$ で結ばれる（導出は付録 \ref{app:basis}）。
+この変換は $a_{\boldsymbol k}$ と $a^\dagger_{-\boldsymbol k}$ を混ぜるので、$\pm\boldsymbol k$ への系の分け方そのものを変える。
+超ホライズンでは状態のスクイーズの向きと $\rho$ の向きがそろい、$r_{(\omega=k)} = r_{(\omega=c_sk)} + \rho$ となる。
+
+$\omega = c_s k$ で解いた状態を $(v_k, p_k)$ に戻し、$\omega = k$ で読み直して検証した（図~\ref{fig:basis}）。
+\begin{itemize}
+\item $c_s = 0.1$ で一定の場合、ホライズンの内側でも $r_{(\omega=k)} = 1.15$ であった。$\omega = c_s k$ の真空は、$\omega = k$ の演算子ではスクイーズされた状態に見える。
+\item 両者の差はホライズンを出る前後で 1.02 まで減り、その後 $\rho = 1.15129$ に戻った。この間はスクイーズの向きがそろっていない。
+\item 音速の段差では、段差での $r_k$ の増分は $\omega = k$ で 2.30394 であり、$\ln 10 = 2.30259$ と一致した。$\omega = c_s k$ の増分 1.15 との差は $\rho$ に等しい。
+\item $\delta_k$ は 2 つの定義で 3.32 ビット異なった。
+\end{itemize}
+$\omega = c_s k$ は、ホライズンの十分内側で $r_k \to 0$ となる唯一の選び方である。
+本稿のほかの節はすべて $\omega = c_s k$ を用いた。
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{cs_basis.png}
+\caption{演算子の定義による $r_k$ の差。上が $c_s$ 一定、下が段差。右の点線は $\rho = \tfrac12\ln(1/c_s)$ である。}\label{fig:basis}
+\end{figure}
+
+\section{考察}
+\subsection{\texorpdfstring{$g$}{g} の形による分類}
+\eqref{eq:r}--\eqref{eq:theta} に入る背景の量は $q$ と $g$ だけであるから、模型の網羅は模型の数ではなく $g(N)$ の形で数えるべきである。
+本稿で調べた形を表~\ref{tab:class} にまとめる。
+
+\begin{table}[!htb]
+\centering
+\caption{$g$ の形による分類。}\label{tab:class}
+\small
+\begin{tabular}{p{0.22\linewidth}p{0.27\linewidth}p{0.42\linewidth}}
+\toprule
+$g$ の形 & 模型 & $r_k$ の振る舞い \\
+\midrule
+$g \simeq 1$ & $m^2\phi^2$、段差なし & de Sitter とほぼ同じく、1 e-fold に約 1 増える \\
+$g < 0$ の区間 & Starobinsky、$\epsilon_H(N)$ の USR & $\varphi_k$ が回る間に減り、区間の後にも再び減る \\
+$g$ の正の山 & $c_s$ の段差 & 山の面積だけ一度に増える \\
+$g = 1$、$q$ だけ変化 & $c_s$ 一定 & de Sitter の解で $k \to c_s k$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{先行研究との比較}\label{sec:prior}
+Raveendran ら~\cite{Raveendran2022} は、変曲点をもつポテンシャルで USR を起こす模型について、$r$ と $\varphi$ を数値的に求めた。
+同論文の要旨は「スカラーのパワーが強まる波数でスクイーズが強まる」と述べており、本稿の「USR で $r_k$ が減る」と逆向きに見える。
+両者を照らした結果、次の 3 点から矛盾ではないと判断した。
+\begin{itemize}
+\item 角の定義が $\pi/2$ ずれる。同論文の付録 B は Bogoliubov 係数を $\tilde\beta = e^{i(2\varphi+\vartheta)}\sinh r$ と置き、本稿の \eqref{eq:A-param} の $w_k$ にある負号がない。このため同論文の $\varphi \to 0$ は本稿の $\varphi_k \to \pi/2$ に当たる。$c_s = 1$ なので演算子の定義（$\omega = k$）は同じである。
+\item 同論文の図 1 で USR の前にホライズンを出るモード（$k = 10^{10}\,\mathrm{Mpc}^{-1}$）は、$r$ が USR の間と USR の後の 2 回減る。本稿の Starobinsky の模型（図~\ref{fig:sb}）と同じ振る舞いである。
+\item 「強まる」は、USR の間にホライズンを出るモード（同図の $k = 10^{14}\,\mathrm{Mpc}^{-1}$）を含む、パワーが強まる波数についての記述である。このモードは $\varphi_k$ が $\pi/2$ に寄る前に $g < 0$ となり、そのまま安定点 $\varphi_k = 0$ の近くに入るので、$r_k$ は減らずに $dr_k/dN \simeq |g| = 2$ で増え、de Sitter の 1 を上回る。数値解では $\Nx = 0$ から $1$ の間に $r_k$ が 1.72 から 3.49 へ増えた。
+\end{itemize}
+確認のため、$\epsilon_H(N)$ を与える USR で $k$ の出る時点を変えて解いた（表~\ref{tab:prior}）。
+USR の間に出る $k$ では de Sitter より大きく、USR の前に出る $k$ では小さくなり、同論文の図 1 と定性的に一致した。
+USR の 8 e-fold 前に出る $k$ では、USR の始まりから $\varphi_k = \pi/4$ までに $r_k$ が 3.47 減った。付録 \ref{app:rot} の見積もり $\tfrac12 \times 8 - \tfrac12\ln2 = 3.65$ に近い。
+
+\begin{table}[!htb]
+\centering
+\caption{$k$ の出る時点を変えた比較。USR は $N = 10$--$12.5$ または $15$--$17.5$、ほかは $\epsilon_H(N)$ を与える USR と同じ設定である。}\label{tab:prior}
+\begin{tabular}{lrrr}
+\toprule
+$k$ の出る時点 & 終点の $r_k$ & 同じ $q$ の de Sitter & 差 \\
+\midrule
+USR に入って 1 e-fold 後 & 14.544 & 13.500 & $+1.04$ \\
+USR の 3 e-fold 前（本文の模型）& 10.890 & 17.497 & $-6.61$ \\
+USR の 8 e-fold 前 & 15.000 & 22.492 & $-7.49$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{調べていない形}
+次の場合は本稿の計算に含まれない。
+\begin{itemize}
+\item $g$ が 1 から離れた一定値をとる場合。$\epsilon_2$ が $-6$ 以外の一定値をとる constant-roll がこれに当たる。
+\item $g$ が振動する場合。音速が振動する模型であり、Liu ら~\cite{Liu2026} が量子情報の量で調べている。同論文の要旨はディスコードを扱っていない。
+\item 2 次の作用の外の効果。多成分の場（等曲率ゆらぎ）、Bunch--Davies 以外の初期状態、非ガウス性がこれに当たる。非ガウス性は 3 次の作用を要するので、本稿の枠組みでは計算できない。USR が局所型の $f_{\mathrm{NL}} = 5/2$ を生むこと~\cite{Namjoo2013}、USR から SR への移行が滑らかならこの値が消えること~\cite{Cai2018} が知られている。
+\end{itemize}
+
+\subsection{限界}
+本稿の模型のパラメータは図を見やすくするための値であり、観測量（スペクトル指数・テンソル比・$c_s$ の制限など）との比較はしていない。
+音速を含む場合の $r_k$ と $\delta_k$ は演算子の定義に依存するので、記事で $c_s$ を扱う場合は $\omega$ の選び方を明記する必要がある。
+
+\section{結論}
+単一場で 2 次の作用の範囲では、スクイーズパラメータの方程式に入る背景の量は $q$ と $g = 1 + \epsilon_2/2 - s/2$ だけである。
+超ホライズンでは $g$ の符号が $\varphi_k$ の安定点を決め、$g > 0$ では $r_k$ は $g$ の積分だけ増え、$g < 0$ の区間では $\varphi_k$ が回る間に $r_k$ が減る。
+USR を含む模型では、USR の前に出る $k$ の終点の $r_k$ は de Sitter より 6.6〜10.1 小さかった。USR の間に出る $k$ では逆に 1.04 大きく、先行研究~\cite{Raveendran2022} の数値結果と整合する。
+音速の段差では $r_k$ が $\frac12\ln(c_{s,1}/c_{s,2})$ だけ一度に増えるが、この値は演算子の定義に依存し、$\omega = k$ では $\ln(c_{s,1}/c_{s,2})$ となる。
+すべての数値解は厳密解と $10^{-10}$ 程度で、Mukhanov--Sasaki 方程式の直接の解と $10^{-7}$ 以下で一致した。
+
+\appendix
+\section{導出}\label{app:deriv}
+本付録では、本文で結果だけを示した式を導く。
+A.1--A.4 は \eqref{eq:r}--\eqref{eq:g} を 2 次の作用から導く。
+A.5 以降は本文の各節の式を導く。
+\ref{app:rot} の回転中の保存量と \ref{app:basis} の一般式は本稿の筆者による導出である。2026 年 12 月 5 日に Web 検索で探した範囲では、同じ式を載せた文献は見つからなかった。
+記号は次のとおりとする。$'$ は共形時間 $\eta$ の微分、$\omega_0 \equiv c_s k$ は運動方程式に現れる振動数、$\omega$ は演算子の定義に用いる振動数、$\lambda \equiv z'/z$ である。
+
+\subsection{作用とハミルトニアン}\label{app:ham}
+音速 $c_s$ を含む曲率ゆらぎ $\zeta$ の 2 次の作用は~\cite{GarrigaMukhanov1999}
+\begin{equation}
+S = \frac12\int d\eta\,d^3x\; z^2\left[\zeta'^2 - c_s^2(\partial\zeta)^2\right],\qquad z = \frac{a\sqrt{2\epsilon_H}}{c_s} \label{eq:A-action}
+\end{equation}
+である。$v = z\zeta$ と置くと $\zeta' = (v' - \lambda v)/z$ であり、Fourier 成分 $v_{\boldsymbol k}$ のラグランジアンは 1 つのモードについて
+\begin{equation}
+L = \frac12 v'^2 - \lambda v v' + \frac12\lambda^2 v^2 - \frac12\omega_0^2 v^2
+\end{equation}
+となる。正準運動量は $p = \partial L/\partial v' = v' - \lambda v$ であり、ハミルトニアンは
+\begin{equation}
+H = pv' - L = \frac12 p^2 + \frac12\omega_0^2 v^2 + \lambda\,vp \label{eq:A-H}
+\end{equation}
+である。運動方程式は
+\begin{equation}
+v' = p + \lambda v,\qquad p' = -\omega_0^2 v - \lambda p \label{eq:A-eom}
+\end{equation}
+となる。$v$ を消すと $v'' + (\omega_0^2 - z''/z)v = 0$ を得る。これは Mukhanov--Sasaki 方程式であり、$\lambda' + \lambda^2 = z''/z$ を用いた。
+\eqref{eq:A-eom} は線形なので、$\pm\boldsymbol k$ の組でも同じ形で成り立つ。
+本文の検算 4 では \eqref{eq:A-eom} を直接解いた。
+
+\subsection{生成・消滅演算子の運動方程式}\label{app:aeq}
+振動数 $\omega(\eta)$ を 1 つ選び、
+\begin{equation}
+a_{\boldsymbol k} = \frac{1}{\sqrt2}\left(\sqrt\omega\,v_{\boldsymbol k} + \frac{i}{\sqrt\omega}p_{\boldsymbol k}\right),\qquad
+a^\dagger_{-\boldsymbol k} = \frac{1}{\sqrt2}\left(\sqrt\omega\,v_{\boldsymbol k} - \frac{i}{\sqrt\omega}p_{\boldsymbol k}\right) \label{eq:A-adef}
+\end{equation}
+と定義する（$v_{-\boldsymbol k} = v_{\boldsymbol k}^\dagger$ を用いた）。逆に解くと
+\begin{equation}
+v_{\boldsymbol k} = \frac{a_{\boldsymbol k} + a^\dagger_{-\boldsymbol k}}{\sqrt{2\omega}},\qquad
+p_{\boldsymbol k} = -i\sqrt{\frac{\omega}{2}}\left(a_{\boldsymbol k} - a^\dagger_{-\boldsymbol k}\right) \label{eq:A-inv}
+\end{equation}
+である。\eqref{eq:A-adef} を $\eta$ で微分すると、係数 $\sqrt\omega$ と $1/\sqrt\omega$ の微分から $\mu\,a^\dagger_{-\boldsymbol k}$（$\mu \equiv \omega'/(2\omega)$）が出る。
+残りの項に \eqref{eq:A-eom} と \eqref{eq:A-inv} を代入して整理すると
+\begin{equation}
+a_{\boldsymbol k}' = -i\,\Omega\,a_{\boldsymbol k} + \left(G + i\Delta\right)a^\dagger_{-\boldsymbol k},\qquad
+\Omega = \frac{\omega}{2} + \frac{\omega_0^2}{2\omega},\quad
+\Delta = \frac{\omega}{2} - \frac{\omega_0^2}{2\omega},\quad
+G = \lambda + \mu \label{eq:A-aeq}
+\end{equation}
+を得る。$\lambda$ の項は $\tfrac12\lambda(a+a^\dagger) - \tfrac12\lambda(a-a^\dagger) = \lambda a^\dagger$ としてまとまる。
+
+$\omega = \omega_0 = c_s k$ と選ぶと $\Omega = c_s k$、$\Delta = 0$ であり、
+\begin{equation}
+a_{\boldsymbol k}' = -i\,c_s k\,a_{\boldsymbol k} + G\,a^\dagger_{-\boldsymbol k},\qquad G = \frac{z'}{z} + \frac{\omega'}{2\omega} \label{eq:A-aeq0}
+\end{equation}
+となる。$a$ と $a^\dagger$ を混ぜる項は $G$ だけである。
+$\omega \ne \omega_0$ と選ぶと、$G = 0$ でも $\Delta \ne 0$ が $a$ と $a^\dagger$ を混ぜる。
+ホライズンの十分内側（$G$ が無視できる領域）で $r_k \to 0$ となるのが $\omega = c_s k$ だけであるのは、このためである。
+
+\subsection{Bogoliubov 係数とスクイーズの方程式}\label{app:sq}
+\eqref{eq:A-aeq0} は線形なので、解は始めの演算子 $a_{\boldsymbol k}(\eta_0)$ を用いて
+\begin{equation}
+a_{\boldsymbol k}(\eta) = u_k(\eta)\,a_{\boldsymbol k}(\eta_0) + w_k(\eta)\,a^\dagger_{-\boldsymbol k}(\eta_0)
+\end{equation}
+と書ける。$a^\dagger_{-\boldsymbol k}(\eta) = u_k^*a^\dagger_{-\boldsymbol k}(\eta_0) + w_k^*a_{\boldsymbol k}(\eta_0)$ を \eqref{eq:A-aeq0} に代入し、$a_{\boldsymbol k}(\eta_0)$ と $a^\dagger_{-\boldsymbol k}(\eta_0)$ の係数を比べると
+\begin{equation}
+u_k' = -i\omega_0 u_k + G w_k^*,\qquad w_k' = -i\omega_0 w_k + G u_k^* \label{eq:A-uw}
+\end{equation}
+を得る。論文~\cite[式 (24)--(25)]{MartinVennin2016} にならい
+\begin{equation}
+u_k = e^{-i\theta_k}\cosh r_k,\qquad w_k = -e^{i(\theta_k + 2\varphi_k)}\sinh r_k \label{eq:A-param}
+\end{equation}
+と置く。$|u_k|^2 - |w_k|^2 = 1$ は自動的に満たされる。
+
+$u_k$ の式に \eqref{eq:A-param} を代入し、両辺に $e^{i\theta_k}$ を掛けると
+\begin{equation}
+-i\theta_k'\cosh r_k + r_k'\sinh r_k = -i\omega_0\cosh r_k - G e^{-2i\varphi_k}\sinh r_k
+\end{equation}
+となる。実部から $r_k' = -G\cos2\varphi_k$、虚部から $\theta_k' = \omega_0 - G\tanh r_k\sin2\varphi_k$ を得る。
+
+$w_k$ の式に \eqref{eq:A-param} を代入し、両辺に $-e^{-i(\theta_k + 2\varphi_k)}$ を掛けると
+\begin{equation}
+i(\theta_k' + 2\varphi_k')\sinh r_k + r_k'\cosh r_k = -i\omega_0\sinh r_k - G e^{-2i\varphi_k}\cosh r_k
+\end{equation}
+となる。実部は $r_k'$ の式と同じである。虚部から
+\begin{equation}
+2\varphi_k' = -\omega_0 - \theta_k' + G\coth r_k\sin2\varphi_k = -2\omega_0 + G\left(\tanh r_k + \coth r_k\right)\sin2\varphi_k
+\end{equation}
+を得る。$\tanh r + \coth r = 2\coth 2r$ を用いると、3 本の方程式は
+\begin{equation}
+r_k' = -G\cos2\varphi_k,\qquad
+\varphi_k' = -\omega_0 + G\coth2r_k\sin2\varphi_k,\qquad
+\theta_k' = \omega_0 - G\tanh r_k\sin2\varphi_k \label{eq:A-sqeta}
+\end{equation}
+となる。$c_s = 1$ では $\omega_0 = k$、$G = z'/z$ であり、論文の式 (30)--(32) と一致する。
+
+\subsection{e-fold 数への書き換えと結合 \texorpdfstring{$g$}{g}}\label{app:g}
+$dN = H\,dt = aH\,d\eta$ より $d/d\eta = aH\,d/dN$ である。
+\eqref{eq:A-sqeta} の両辺を $aH$ で割ると、$\omega_0/(aH) = c_s k/(aH) = q$、$G/(aH) \equiv g$ として \eqref{eq:r}--\eqref{eq:theta} を得る。
+
+$g$ の中身は次のように求まる。$\ln z = \ln a + \tfrac12\ln\epsilon_H - \ln c_s + \tfrac12\ln2$ を $N$ で微分すると
+\begin{equation}
+\frac{1}{aH}\frac{z'}{z} = \frac{d\ln z}{dN} = 1 + \frac{\epsilon_2}{2} - s
+\end{equation}
+である（$d\ln a/dN = 1$、$d\ln\epsilon_H/dN = \epsilon_2$、$d\ln c_s/dN = s$）。これが \eqref{eq:zpz} である。
+$\omega = c_s k$ では $\omega'/(2\omega) = \tfrac12 aH\,d\ln c_s/dN = aH\,s/2$ である。
+両者の和を $aH$ で割ると $g = 1 + \epsilon_2/2 - s/2$ となり、\eqref{eq:g} を得る。
+
+\subsection{超ホライズンの固定点と回転中の \texorpdfstring{$r_k$}{r\_k} の減少}\label{app:rot}
+\paragraph{固定点の位置。}
+$q$ の項を無視し $\coth2r_k \simeq 1$ とすると、$\varphi_k$ の式は $d\varphi_k/dN = g\sin2\varphi_k$ である。
+$g > 1/2$ のときは、$q$ を残すと固定点は $\pi/2$ からわずかにずれる。
+$\varphi_k = \pi/2 + \Delta$ と置くと $\sin2\varphi_k \simeq -2\Delta$ より
+\begin{equation}
+\frac{d\Delta}{dN} = -q - 2g\Delta
+\end{equation}
+である。$q \propto e^{-N}$（$\epsilon_H,\ |s| \ll 1$）の特解は $\Delta = -q/(2g-1)$ であり、
+\begin{equation}
+\sin2\varphi_k \simeq \frac{2q}{2g-1} \label{eq:A-attr}
+\end{equation}
+を得る。$g = 1$ では $\varphi_k \simeq \pi/2 - q$ であり、de Sitter の厳密解 $\varphi_k = \pi/4 + \tfrac12\arctan(1/(2q))$ の $q \ll 1$ での展開と一致する。
+Starobinsky の模型の $\Nx = 2.63$ では、数値解の $\sin2\varphi_k = 0.1431$ に対し \eqref{eq:A-attr} は $0.1446$ を与え、1\% で一致した。
+
+\paragraph{回転中の保存量。}
+$q$ を無視し $\coth2r_k \simeq 1$ とすると、\eqref{eq:r} と \eqref{eq:phi} の比から $g$ が消え
+\begin{equation}
+\frac{dr_k}{d\varphi_k} = -\frac{\cos2\varphi_k}{\sin2\varphi_k}
+\quad\Longrightarrow\quad
+e^{2r_k}\sin2\varphi_k = \text{一定} \label{eq:A-inv-rot}
+\end{equation}
+を得る。$g(N)$ がどのような形でも、$\varphi_k$ が回る間はこの量が保たれる。
+$\varphi_k$ が $\pi/2$ の近くから $\pi/4$ まで回ると $\sin2\varphi_k$ は 1 まで増えるので、$r_k$ は
+\begin{equation}
+r_k(\varphi_k = \pi/4) = r_{k,0} + \frac12\ln\sin2\varphi_{k,0} \label{eq:A-drop}
+\end{equation}
+まで減る。添字 0 は USR の始まりである。
+USR の前が $g \simeq 1$ であれば \eqref{eq:A-attr} より $\sin2\varphi_{k,0} \simeq 2q_0$ であり、$q_0 \simeq e^{-(N_0 - N_{\mathrm{exit}})}$ なので、減少量は
+\begin{equation}
+r_{k,0} - r_k(\varphi_k = \pi/4) \simeq \frac12\left(N_0 - N_{\mathrm{exit}}\right) - \frac12\ln 2
+\end{equation}
+となる。ホライズンを出てから USR までの e-fold 数の約半分だけ、$r_k$ が失われる。
+本文 \ref{sec:superhorizon} 節で「$\Delta$ が小さいほど減少が大きい」と述べたのは、この関係による。
+
+表~\ref{tab:rot} に、\eqref{eq:A-drop} と数値解を比べる。
+数値は \texttt{numerics/src/bin/check\_rotation.rs} で CSV から求めた。
+予想は数値解より 0.09 小さく、減少量では 8\% の差である。
+数値解では \eqref{eq:A-inv-rot} の量が 40.2 から 47.9 へ増えた。
+ずれの原因を分けるため、数値解の $g(N)$ と $q(N)$ を用いて \eqref{eq:r}--\eqref{eq:phi} を解き直した。
+$-q$ の項を落とすと $r_k(\pi/4)$ は予想と同じ 1.847 になり、$-q$ の項を残すと 1.933 となって数値解の 1.934 に一致した。
+$\coth2r_k$ を 1 と置いた影響は 0.0003 であった。
+したがって、ずれのほぼすべては $q$ を無視した近似による。
+このずれは USR を遅らせても小さくならない。\eqref{eq:A-attr} より $\sin2\varphi_{k,0} \simeq 2q_0$ なので、$\varphi_k$ の式の $-q$ と $g\sin2\varphi_k$ の比は始まりで $1/(2|g|)$ 程度となり、$q_0$ によらないからである。
+USR の 8 e-fold 前に出る $k$（表の 3 行目、\ref{sec:prior} 節）でも、ずれは同じく 0.09 であった。
+
+\begin{table}[!htb]
+\centering
+\caption{$\varphi_k = \pi/4$ を通る時点の $r_k$。始まりは USR の始まり（上 2 行は $\Nx \simeq 3.0$、3 行目は $8.0$）である。}\label{tab:rot}
+\begin{tabular}{lrrrrr}
+\toprule
+模型 & $r_{k,0}$ & $\sin2\varphi_{k,0}$ & 予想 \eqref{eq:A-drop} & 数値解 & 通る時点の $\Nx$ \\
+\midrule
+Starobinsky (1992) & 3.0025 & 0.0992 & 1.847 & 1.934 & 3.71 \\
+$\epsilon_H(N)$ を与える USR & 2.9041 & 0.1181 & 1.836 & 1.925 & 3.71 \\
+同上、8 e-fold 前に出る $k$ & 7.8988 & 0.000813 & 4.341 & 4.433 & 9.96 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+USR の後に $g$ が正に戻り、$\varphi_k$ が 0 から $\pi/2$ へ戻る間も、同じ保存量から $r_k$ が減る。
+ただし Starobinsky の模型の最小値 $r_k = 0.104$ の近くでは $\coth2r_k \simeq 1$ が成り立たないので、\eqref{eq:A-drop} は最小値の見積もりに使えない。
+
+\subsection{de Sitter の厳密解}\label{app:ds}
+論文の式 (33)--(35) を、モード関数から順に導く。$c_s = 1$ とする。
+
+\paragraph{背景。}
+de Sitter では $H$ が一定であり、$dN = aH\,d\eta$ を積分すると $a = -1/(H\eta)$（$\eta < 0$）を得る。
+$\epsilon_H$ を一定とみなすと $z \propto a$ であり、
+\begin{equation}
+\lambda = \frac{z'}{z} = \frac{a'}{a} = -\frac{1}{\eta},\qquad
+\frac{z''}{z} = \frac{a''}{a} = \frac{2}{\eta^2},\qquad
+q = \frac{k}{aH} = -k\eta
+\end{equation}
+である。$g = \lambda/(aH) = 1$ となる。以下 $x \equiv k\eta = -q$ と書く。
+
+\paragraph{モード関数。}
+場の演算子を $v_{\boldsymbol k} = f_k\,a_{\boldsymbol k} + f_k^*\,a^\dagger_{-\boldsymbol k}$ と展開すると、$f_k$ は Mukhanov--Sasaki 方程式
+\begin{equation}
+f_k'' + \left(k^2 - \frac{2}{\eta^2}\right)f_k = 0 \label{eq:A-msds}
+\end{equation}
+に従う。$f_k = e^{-ix}(1 + b/x)$ と置いて代入する。$d/d\eta = k\,d/dx$ より
+\begin{equation}
+\frac{d^2}{dx^2}\left[e^{-ix}\left(1 + \frac{b}{x}\right)\right]
+= e^{-ix}\left[-1 - \frac{b}{x} + \frac{2ib}{x^2} + \frac{2b}{x^3}\right]
+\end{equation}
+である。\eqref{eq:A-msds} を $x$ で書くと $d^2f_k/dx^2 + (1 - 2/x^2)f_k = 0$ である。
+左辺に $(1 - 2/x^2)f_k$ を足すと、$1$、$b/x$、$2b/x^3$ の項が打ち消し合い、$e^{-ix}(2ib - 2)/x^2$ が残る。
+これが 0 となる条件は $b = -i$ である。
+したがって $e^{-ix}(1 - i/x)$ は厳密な解であり、その複素共役 $e^{ix}(1 + i/x)$ がもう 1 つの解である。
+
+\paragraph{Bunch--Davies 真空。}
+ホライズンの十分内側（$x \to -\infty$）では $1 - i/x \to 1$ なので、$e^{-ix}(1 - i/x)$ は $e^{-ik\eta}$ に比例し、Minkowski 時空の正の振動数の解に一致する。
+これを選ぶのが Bunch--Davies 真空である。
+規格化は正準交換関係 $[v_{\boldsymbol k}, p^\dagger_{\boldsymbol k}] = i$ から決まるロンスキアン $f_kf_k'^* - f_k^*f_k' = i$ で定まり、
+\begin{equation}
+f_k = \frac{e^{-ix}}{\sqrt{2k}}\left(1 - \frac{i}{x}\right) \label{eq:A-fds}
+\end{equation}
+を得る。$x \to -\infty$ で $f_k f_k'^* - f_k^* f_k' \to (1/2k)(ik + ik) = i$ となる。
+
+\paragraph{運動量のモード関数。}
+$p_{\boldsymbol k} = \chi_k a_{\boldsymbol k} + \chi_k^* a^\dagger_{-\boldsymbol k}$ と書くと、\eqref{eq:A-eom} の $p = v' - \lambda v$ より $\chi_k = f_k' + f_k/\eta$ である。
+\eqref{eq:A-fds} を微分すると
+\begin{equation}
+f_k' = k\,\frac{e^{-ix}}{\sqrt{2k}}\left[-i - \frac{1}{x} + \frac{i}{x^2}\right],\qquad
+\frac{f_k}{\eta} = k\,\frac{e^{-ix}}{\sqrt{2k}}\left[\frac{1}{x} - \frac{i}{x^2}\right]
+\end{equation}
+であり、$1/x$ と $1/x^2$ の項が打ち消し合って
+\begin{equation}
+\chi_k = -i\sqrt{\frac{k}{2}}\,e^{-ix}
+\end{equation}
+となる。de Sitter の運動量のモード関数は Minkowski 時空と同じ形である。
+
+\paragraph{Bogoliubov 係数。}
+$\omega = k$ の演算子 \eqref{eq:A-adef} に $v_{\boldsymbol k}$ と $p_{\boldsymbol k}$ を代入し、始めの演算子の係数を読むと
+\begin{align}
+u_k &= \frac{1}{\sqrt2}\left(\sqrt k\,f_k + \frac{i}{\sqrt k}\chi_k\right) = \frac{e^{-ix}}{2}\left[\left(1 - \frac{i}{x}\right) + 1\right] = e^{-ix}\left(1 - \frac{i}{2x}\right), \label{eq:A-uds}\\
+w_k &= \frac{1}{\sqrt2}\left(\sqrt k\,f_k^* + \frac{i}{\sqrt k}\chi_k^*\right) = \frac{e^{ix}}{2}\left[\left(1 + \frac{i}{x}\right) - 1\right] = \frac{i\,e^{ix}}{2x} \label{eq:A-wds}
+\end{align}
+を得る。$|u_k|^2 - |w_k|^2 = 1 + 1/(4x^2) - 1/(4x^2) = 1$ であり、Bogoliubov 係数の条件を満たす。
+
+\paragraph{スクイーズパラメータ。}
+\eqref{eq:A-param} から $\sinh r_k = |w_k|$、$\theta_k = -\arg u_k$、$2\varphi_k = \arg(-w_k) - \theta_k$ である。$x = -q$ を代入する。
+\begin{itemize}
+\item $|w_k| = 1/(2q)$ より $r_k = \operatorname{arcsinh}(1/(2q))$。
+\item $u_k = e^{iq}(1 + i/(2q))$ より $\arg u_k = q + \arctan(1/(2q))$、すなわち $\theta_k = -q - \arctan(1/(2q))$。
+\item $-w_k = i\,e^{-iq}/(2q)$ より $\arg(-w_k) = \pi/2 - q$。これから $2\varphi_k = \pi/2 + \arctan(1/(2q))$。
+\end{itemize}
+まとめると
+\begin{equation}
+r_k = \operatorname{arcsinh}\frac{1}{2q},\qquad
+\varphi_k = \frac{\pi}{4} + \frac12\arctan\frac{1}{2q},\qquad
+\theta_k = -q - \arctan\frac{1}{2q} \label{eq:A-dssol}
+\end{equation}
+となる。$q = -k\eta$ を戻すと、論文の式 (33)--(35) と一致する。
+
+\paragraph{方程式による検算。}
+\eqref{eq:A-dssol} が \eqref{eq:r} を満たすことを確認する。$dq/dN = -q$ より
+\begin{equation}
+\frac{dr_k}{dN} = \frac{1}{\sqrt{1 + 1/(4q^2)}}\cdot\left(-\frac{1}{2q^2}\right)\cdot(-q) = \frac{1}{\sqrt{1 + 4q^2}}
+\end{equation}
+である。一方、$\alpha = \arctan(1/(2q))$ と置くと $-g\cos2\varphi_k = -\cos(\pi/2 + \alpha) = \sin\alpha = 1/\sqrt{1 + 4q^2}$ であり、両者は一致する。
+
+\paragraph{極限。}
+\begin{itemize}
+\item ホライズンの内側 $q \gg 1$：$r_k \simeq 1/(2q) \to 0$、$\varphi_k \to \pi/4$。状態は真空に近い。
+\item 超ホライズン $q \ll 1$：$r_k \simeq \ln(1/q)$、$\varphi_k \to \pi/2$。$r_k$ は 1 e-fold に 1 ずつ増え、$\varphi_k$ は \ref{sec:superhorizon} 節の $g > 0$ の安定点に近づく。
+\end{itemize}
+
+\subsection{厳密な USR の解}\label{app:exact}
+\ref{app:ds} の計算を、$z$ のべきが異なる場合に広げる。
+$z \propto (-\eta)^{-c}$ とすると $\lambda = -c/\eta$、$z''/z = c(c+1)/\eta^2$ である。
+$c = 1$（de Sitter）と $c = -2$（$z \propto \eta^2$）は、どちらも $z''/z = 2/\eta^2$ を与える。
+したがって Mukhanov--Sasaki 方程式の Bunch--Davies 解 \eqref{eq:A-fds} は共通で、
+\begin{align}
+f_k &= \frac{e^{-ix}}{\sqrt{2k}}\left(1 - \frac{i}{x}\right),\\
+\chi_k &\equiv f_k' - \lambda f_k = \sqrt{\frac{k}{2}}\,e^{-ix}\left[-i - \frac{1}{x} + \frac{i}{x^2} + \frac{c}{x} - \frac{ic}{x^2}\right]
+\end{align}
+である。$\chi_k$ は運動量のモード関数であり、$c$ を含むのはこちらだけである。
+$v_{\boldsymbol k} = f_k a_{\boldsymbol k}(\eta_0) + f_k^* a^\dagger_{-\boldsymbol k}(\eta_0)$、$p_{\boldsymbol k} = \chi_k a_{\boldsymbol k}(\eta_0) + \chi_k^* a^\dagger_{-\boldsymbol k}(\eta_0)$ を \eqref{eq:A-adef}（$\omega = k$）に代入すると
+\begin{align}
+u_k &= \frac{\sqrt k f_k + i \chi_k/\sqrt k}{\sqrt2} = \frac12 e^{-ix}\left[2 - \frac{(2-c)i}{x} + \frac{c-1}{x^2}\right],\\
+w_k &= \frac{\sqrt k f_k^* + i \chi_k^*/\sqrt k}{\sqrt2} = \frac12 e^{ix}\left[\frac{1-c}{x^2} + \frac{ic}{x}\right]
+\end{align}
+を得る。$c = 1$ では \eqref{eq:A-uds}--\eqref{eq:A-wds} に戻る。
+$c = -2$ では超ホライズンで $|w_k| \simeq 3/(2x^2)$ となるので、$r_k \simeq 2\ln(1/q)$ であり、$r_k$ は 1 e-fold に 2 ずつ増える。
+
+\subsection{量子ディスコードの漸近形}\label{app:discord}
+$x = \sinh^2 r_k$ と置くと $\cosh^2 r_k = x + 1$ であり、\eqref{eq:discord} は
+\begin{equation}
+\delta_k = (x+1)\log_2(x+1) - x\log_2 x = \log_2(x+1) + x\log_2\!\left(1 + \frac1x\right)
+\end{equation}
+となる。$x \gg 1$ では $x\log_2(1 + 1/x) \to 1/\ln2$、$\log_2(x+1) \simeq \log_2 x$ であり、$x \simeq e^{2r_k}/4$ より
+\begin{equation}
+\delta_k \simeq \frac{2r_k - 2\ln2}{\ln2} + \frac{1}{\ln2} = \frac{2r_k - 2\ln2 + 1}{\ln2}
+\end{equation}
+を得る。$d\delta_k/dr_k = 2/\ln2 = 2.885$ である。
+
+\subsection{Starobinsky の模型の USR の長さ}\label{app:sb}
+$M_{\mathrm{pl}} = 1$ とし、$\phi_N \equiv d\phi/dN$ と書く。場の方程式は $\phi_{NN} + (3 - \epsilon_H)\phi_N + V'/H^2 = 0$ である。
+折れ目の直後は勾配 $A_-$ が小さく $V'$ の項が無視でき、$\epsilon_H \ll 3$ なので $\phi_N \propto e^{-3N}$ となる。
+折れ目の前のスローロールでは $\phi_N \simeq -V'/(3H^2) \propto A_+$、折れ目の後のスローロールでは $\phi_N \propto A_-$ である（$H$ はほぼ一定）。
+$\phi_N$ が $A_+$ の値から $A_-$ の値まで $e^{-3N}$ で減るのにかかる e-fold 数は
+\begin{equation}
+\Delta N_{\mathrm{USR}} = \frac13\ln\frac{A_+}{A_-} = \frac13\ln 10^3 = 2.30
+\end{equation}
+である。$\epsilon_H = \phi_N^2/2$ より、$\epsilon_H$ は $(A_-/A_+)^2 = 10^{-6}$ 倍になり、USR の間は $\epsilon_2 = 2\,d\ln|\phi_N|/dN = -6$、すなわち $g = -2$ である。
+
+\subsection{\texorpdfstring{$m^2\phi^2$}{m²φ²} と de Sitter の差}\label{app:m2}
+超ホライズンで $\varphi_k \simeq \pi/2$ が保たれる間は $dr_k/dN = g = 1 + \epsilon_2/2$ である（$c_s = 1$）。
+ホライズンを出てから終点までに積分すると
+\begin{equation}
+\Delta r_k = \Delta N + \frac12\Delta\ln\epsilon_H
+\end{equation}
+となる。一方、同じ $q$ の de Sitter の解は $r_k \simeq \ln(1/q)$ であり、$\ln(1/q) = N + \ln H - \ln k$ より $\Delta r_{\mathrm{dS}} = \Delta N + \Delta\ln H$ である。
+差は
+\begin{equation}
+\Delta r_k - \Delta r_{\mathrm{dS}} = \frac12\Delta\ln\epsilon_H - \Delta\ln H = \ln\frac{|\phi_N|_{\mathrm{end}}}{|\phi_N|_{\mathrm{exit}}} - \ln\frac{H_{\mathrm{end}}}{H_{\mathrm{exit}}}
+\end{equation}
+であり、本文の $\ln 9.98 + (-\ln 0.0877) = 2.30 + 2.43$ を与える。
+
+\subsection{音速の段差での増分}\label{app:step}
+段差の間も $\varphi_k \simeq \pi/2$ であり、$dr_k/dN = g$ である。段差のない模型との差は $g$ の $-s/2$ の項だけなので
+\begin{equation}
+\Delta r_k = \int\left(-\frac{s}{2}\right)dN = -\frac12\int\frac{d\ln c_s}{dN}\,dN = \frac12\ln\frac{c_{s,1}}{c_{s,2}}
+\end{equation}
+である。段差の形（tanh の幅）によらず、前後の音速の比だけで決まる。
+
+\subsection{演算子の定義の変換}\label{app:basis}
+\eqref{eq:A-adef} を 2 つの振動数 $\omega_1$、$\omega_2$ で書き、\eqref{eq:A-inv} で $\omega_2$ の演算子に直すと
+\begin{equation}
+a_{\omega_1} = \frac12\left(\sqrt{\frac{\omega_1}{\omega_2}} + \sqrt{\frac{\omega_2}{\omega_1}}\right)a_{\omega_2}
++ \frac12\left(\sqrt{\frac{\omega_1}{\omega_2}} - \sqrt{\frac{\omega_2}{\omega_1}}\right)a^\dagger_{\omega_2}
+\end{equation}
+を得る（$a^\dagger$ は $-\boldsymbol k$ の演算子）。$\omega_1 = c_s k$、$\omega_2 = k$ とし $\rho = \tfrac12\ln(1/c_s)$ と置くと
+\begin{equation}
+a_{c_s k} = \cosh\rho\,a_k - \sinh\rho\,a^\dagger_{k},\qquad
+a_k = \cosh\rho\,a_{c_s k} + \sinh\rho\,a^\dagger_{c_s k} \label{eq:A-bog}
+\end{equation}
+である。
+
+$\omega = c_s k$ で解いた状態を $\omega = k$ の演算子で読むには、\eqref{eq:A-bog} の右の式に $a_{c_s k}(\eta) = u_k a(\eta_0) + w_k a^\dagger(\eta_0)$ を代入する。
+$a^\dagger(\eta_0)$ の係数は $\cosh\rho\,w_k + \sinh\rho\,u_k^*$ であり、その絶対値が $\sinh r_{(\omega=k)}$ である。
+\eqref{eq:A-param} を代入すると
+\begin{equation}
+\sinh^2 r_{(\omega=k)} = \cosh^2\!\rho\,\sinh^2 r_k + \sinh^2\!\rho\,\cosh^2 r_k - \frac12\sinh2\rho\,\sinh2r_k\cos2\varphi_k \label{eq:A-rk}
+\end{equation}
+を得る。ここで $r_k$、$\varphi_k$ は $\omega = c_s k$ での値である。次の 3 つの場合が本文の結果に対応する。
+\begin{itemize}
+\item ホライズンの十分内側（$r_k = 0$）：$r_{(\omega=k)} = \rho$。本文の 1.15 である。
+\item $\varphi_k = \pi/2$：右辺は $\sinh^2(r_k + \rho)$ となり、$r_{(\omega=k)} = r_k + \rho$。本文の超ホライズンの結果である。
+\item $\varphi_k = 0$：右辺は $\sinh^2(r_k - \rho)$ となり、$r_{(\omega=k)} = |r_k - \rho|$。USR のように $g < 0$ の区間では、差の符号が逆になる。
+\end{itemize}
+ホライズンを出る前後では $\cos2\varphi_k$ が $-1$ に達していないので、差は $\rho$ より小さくなる。本文の 1.02 はこれに当たる。
+音速の段差では、段差の前は $\rho = 0$、後は $\rho = \tfrac12\ln10$ であり、$\omega = k$ での増分は $\tfrac12\ln10 + \tfrac12\ln10 = \ln10$ となる。
+
+\begin{thebibliography}{9}
+\raggedright
+\bibitem{MartinVennin2016} J.~Martin and V.~Vennin, ``Quantum Discord of Cosmic Inflation: Can we Show that CMB Anisotropies are of Quantum-Mechanical Origin?'', Phys.\ Rev.\ D \textbf{93}, 023505 (2016), \href{https://arxiv.org/abs/1510.04038}{arXiv:1510.04038}.
+\bibitem{GarrigaMukhanov1999} J.~Garriga and V.~F.~Mukhanov, ``Perturbations in k-inflation'', Phys.\ Lett.\ B \textbf{458}, 219 (1999), \href{https://arxiv.org/abs/hep-th/9904176}{arXiv:hep-th/9904176}.
+\bibitem{Starobinsky1992} A.~A.~Starobinsky, ``Spectrum of adiabatic perturbations in the universe when there are singularities in the inflaton potential'', JETP Lett.\ \textbf{55}, 489 (1992).
+\bibitem{Namjoo2013} M.~H.~Namjoo, H.~Firouzjahi, and M.~Sasaki, ``Violation of non-Gaussianity consistency relation in a single field inflationary model'', \href{https://arxiv.org/abs/1210.3692}{arXiv:1210.3692}.
+\bibitem{Cai2018} Y.-F.~Cai, X.~Chen, M.~H.~Namjoo, M.~Sasaki, D.-G.~Wang, and Z.~Wang, ``Revisiting non-Gaussianity from non-attractor inflation models'', \href{https://arxiv.org/abs/1712.09998}{arXiv:1712.09998}.
+\bibitem{Raveendran2022} R.~N.~Raveendran, K.~Parattu, and L.~Sriramkumar, ``Enhanced power on small scales and evolution of quantum state of perturbations in single and two field inflationary models'', Gen.\ Relativ.\ Gravit.\ (2022), \href{https://arxiv.org/abs/2206.05760}{arXiv:2206.05760}.
+\bibitem{Liu2026} S.-C.~Liu, L.-H.~Liu, B.~Li, H.-Q.~Zhang, and P.-Z.~He, ``Quantum-information diagnostics of cosmological perturbations with nontrivial sound speed in inflation'', \href{https://arxiv.org/abs/2604.21755}{arXiv:2604.21755}.
+\end{thebibliography}
+\end{document}

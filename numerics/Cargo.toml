@@ -1,0 +1,10 @@
+[package]
+name = "squeeze-numerics"
+version = "0.1.0"
+edition = "2021"
+description = "スクイーズパラメータの方程式 (Martin & Vennin 2016, 式 (30)-(32)) を Radau IIA で数値的に解く"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3

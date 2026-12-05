@@ -1,0 +1,10 @@
+# 公開するのは numerics/ と tex/ だけ（記事の本文・Lean などは入れない）
+/*
+!/.gitignore
+!/README.md
+!/numerics/
+!/tex/
+numerics/target/
+numerics/out/
+tex/*
+!tex/models.tex
