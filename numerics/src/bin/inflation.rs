@@ -18,7 +18,7 @@
 //!   - ε₁(N) を直接：状態 (ln H, ln ε₁) を d ln H/dN = −ε₁、d ln ε₁/dN = ε₂(N) で進める
 //!
 //! 使い方: inflation <model> [rtol]
-//!   model: m2phi2 | starobinsky92 | eps_usr | cs_const | cs_step
+//!   model: m2phi2 | starobinsky（R²）| starobinsky92 | eps_usr | eps_usr_long | cs_const | cs_step
 //! 出力: out/<model>.csv、out/summary_<model>.txt
 
 use squeeze_numerics::{discord, eigen2, integrate, Ode, Settings};
@@ -152,6 +152,25 @@ fn m2phi2() -> Potential {
         }),
         marks: Box::new(|_, _| vec![]),
         describe: "V = m²φ²/2, φ0 = 17, k は ε₁ = 1 の 50 e-fold 前に出る".into(),
+    }
+}
+
+/// Starobinsky の R² インフレーション（Einstein フレーム）：V = (1 − e^{−√(2/3)φ})²（全体の大きさは q に効かないので 1）。
+/// 終わり（ε₁ = 1）の 50 e-fold 前にハッブル半径を出る k
+fn starobinsky_r2() -> Potential {
+    let a = (2.0f64 / 3.0).sqrt();
+    Potential {
+        name: "starobinsky",
+        v: Box::new(move |p| (1.0 - (-a * p).exp()).powi(2)),
+        dv: Box::new(move |p| 2.0 * a * (-a * p).exp() * (1.0 - (-a * p).exp())),
+        phi_init: 6.0,
+        v0: 0.0,
+        plan: Box::new(|m, s| {
+            let n_end = crossing(m, s, 300.0, |n, y| m.eps1(n, y) - 1.0);
+            (n_end - 50.0, n_end)
+        }),
+        marks: Box::new(|_, _| vec![]),
+        describe: "V ∝ (1 − e^{−√(2/3)φ})², φ0 = 6, k は ε₁ = 1 の 50 e-fold 前に出る".into(),
     }
 }
 
@@ -371,8 +390,13 @@ fn main() -> std::io::Result<()> {
     let model: Box<dyn Model> = match name {
         "m2phi2" => Box::new(m2phi2()),
         "starobinsky92" => Box::new(starobinsky92()),
+        "starobinsky" => Box::new(starobinsky_r2()),
         "eps_usr" => Box::new(EpsUsr {
             name: "eps_usr", eps_sr: 1e-3, usr: Some((10.0, 12.5, 0.1)), cs: (1.0, 1.0, 0.0, 1.0), exit: 7.0, end: 24.5,
+        }),
+        // eps_usr と同じで、出てから 50 e-fold 後まで解く（記事の図で quadratic・Starobinsky と横軸をそろえる）
+        "eps_usr_long" => Box::new(EpsUsr {
+            name: "eps_usr_long", eps_sr: 1e-3, usr: Some((10.0, 12.5, 0.1)), cs: (1.0, 1.0, 0.0, 1.0), exit: 7.0, end: 57.0,
         }),
         // eps_usr と同じ USR で、k は USR に入って 1 e-fold 後に出る（Raveendran ら 2022 の図 1 の赤に当たる）
         "eps_usr_in" => Box::new(EpsUsr {
@@ -394,7 +418,7 @@ fn main() -> std::io::Result<()> {
         "cs_none" => Box::new(EpsUsr {
             name: "cs_none", eps_sr: 1e-3, usr: None, cs: (1.0, 1.0, 0.0, 1.0), exit: 7.0, end: 22.0,
         }),
-        other => panic!("知らないモデル: {other}（m2phi2 | starobinsky92 | eps_usr | cs_const | cs_step | cs_none）"),
+        other => panic!("知らないモデル: {other}（m2phi2 | starobinsky | starobinsky92 | eps_usr | eps_usr_long | cs_const | cs_step | cs_none）"),
     };
     let m = model.as_ref();
 

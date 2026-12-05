@@ -7,11 +7,11 @@ Martin & Vennin (2016) のスクイーズパラメータの方程式 (30)–(32)
 ```bash
 cargo build --release
 ./target/release/desitter                                # out/desitter.csv、out/summary_desitter.txt
-./target/release/inflation m2phi2 1e-10                  # out/<model>.csv、out/summary_<model>.txt（model: m2phi2 | starobinsky92 | eps_usr | eps_usr_in（USR の間に出る k）| eps_usr_early（USR の 8 e-fold 前に出る k）| cs_const | cs_step | cs_none、引数 2 は rtol。eps_usr_in・eps_usr_early は Raveendran ら 2022 との比較用、tex/models.tex の 6.2 節）
+./target/release/inflation m2phi2 1e-10                  # out/<model>.csv、out/summary_<model>.txt（model: m2phi2 | starobinsky（R²）| starobinsky92 | eps_usr | eps_usr_long（eps_usr を出てから 50 e-fold 後まで）| eps_usr_in（USR の間に出る k）| eps_usr_early（USR の 8 e-fold 前に出る k）| cs_const | cs_step | cs_none、引数 2 は rtol。eps_usr_in・eps_usr_early は Raveendran ら 2022 との比較用、tex/models.tex の 6.2 節）
 ./target/release/exact_c -2                              # z'/z = −c/η の厳密解との比べ（c = 1 が de Sitter、−2 が厳密な USR）
 uv run -q --with matplotlib python -I plot_desitter.py   # fig/desitter.png
 uv run -q --with matplotlib python -I plot_figures.py      # fig/rpt_<model>.png・discord_models.png・compare_models.png
-uv run -q --with matplotlib python -I plot_article.py      # fig/article_models.png（記事の図：3 モデルの ε_H・ε_2・δ）
+uv run -q --with matplotlib python -I plot_article.py      # fig/article_models.png（記事の図：quadratic・Starobinsky R²・USR を重ねた ε_H・ε_2・δ）
 ```
 
 ## 中身
@@ -67,3 +67,9 @@ uv run -q --with matplotlib python -I plot_article.py      # fig/article_models.
 - cs_step：段差の前は差 0、後は 1.15129。終点 r_k = 17.30367 で、cs_none（14.99973）との差は 2.30394（見積もり ln10 = 2.30259）。rtol 1e−8・1e−12 で 4e−8 以内
 - δ は 2 つの基底で 3.32 bit 違う（≈ 2ρ/ln2）。c_s = 1 のモデルでは差 0
 - 図 `fig/cs_basis.png`：上が cs_const、下が cs_step。左は 2 つの基底の r、右はその差（CSV の r_k_minus_r）と ρ = ½ln(1/c_s)（CSV の rho、黒の点線）
+
+## 結果：Starobinsky の R²（2026-12-05、inflation starobinsky）
+
+- V ∝ (1 − e^{−√(2/3)φ})²、φ0 = 6。k は ε₁ = 1 の 50 e-fold 前に出る（ε₁ ≈ 2e−4）
+- 終わりの r = 54.1160847144（同じ q の de Sitter では 49.287）、δ = 155.59（de Sitter 141.66）。rtol 1e−8・1e−10・1e−12 で 3e−10 以内。Mukhanov–Sasaki を直接解いた結果との r の相対差は最大 3.7e−8
+- eps_usr_long（USR を出てから 50 e-fold 後まで）：終わりの r = 43.390、de Sitter 49.997 との差 −6.61 は eps_usr と同じ
