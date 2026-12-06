@@ -1,4 +1,4 @@
-# 公開するのは numerics/ と tex/ だけ（記事の本文・Lean などは入れない）
+# 公開するのは numerics/・lean/・tex/ の models.tex と models.pdf だけ（記事の本文は入れない）
 /*
 !/.gitignore
 !/README.md
@@ -9,3 +9,4 @@ numerics/target/
 numerics/out/
 tex/*
 !tex/models.tex
+!tex/models.pdf

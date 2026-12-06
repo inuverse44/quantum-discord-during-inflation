@@ -17,7 +17,7 @@
 \begin{abstract}
 Martin と Vennin~\cite{MartinVennin2016} のスクイーズパラメータの方程式を、e-fold 数 $N$ で書き直して数値的に解いた。
 単一場で 2 次の作用の範囲では、方程式に入る背景の量は $q = c_s k/(aH)$ と $g = 1 + \epsilon_2/2 - s/2$ の 2 つだけである。
-本稿では、de Sitter、$m^2\phi^2$、Starobinsky (1992) の折れ線ポテンシャル、$\epsilon_H(N)$ を直接与える ultra-slow-roll (USR)、音速 $c_s$ が一定の場合と段差をもつ場合を、$g$ の形で分類して整理する。
+本稿では de Sitter、$m^2\phi^2$、Starobinsky (1992) の折れ線ポテンシャル、$\epsilon_H(N)$ を直接与える ultra-slow-roll (USR)、音速 $c_s$ が一定の場合と段差をもつ場合を、$g$ の形で分類して整理する。
 超ホライズンでは $g$ の符号がスクイーズ角 $\varphi_k$ の安定点を決め、$g>0$ では $r_k$ が $g$ の積分だけ増え、$g<0$ の区間では $\varphi_k$ が回る間に $r_k$ が減る。
 音速の段差では、$r_k$ の増分が演算子の定義に用いる振動数 $\omega$ の選び方に依存し、$\omega = c_s k$ では $\tfrac12\ln(c_{s,1}/c_{s,2})$、$\omega = k$ では $\ln(c_{s,1}/c_{s,2})$ となる。
 \end{abstract}
@@ -26,7 +26,7 @@ Martin と Vennin~\cite{MartinVennin2016} のスクイーズパラメータの�
 \clearpage
 
 \section{序論}
-宇宙の大規模構造の種は、インフレーション中に引き伸ばされた量子ゆらぎであると考えられている。
+宇宙の大規模構造の種はインフレーション中に引き伸ばされた量子ゆらぎであると考えられている。
 Martin と Vennin~\cite{MartinVennin2016} は、波数 $\pm\boldsymbol{k}$ のモードの組が two-mode squeezed state になること、その量子ディスコードがスクイーズパラメータ $r_k$ だけで決まることを示した。
 同論文は $r_k$、スクイーズ角 $\varphi_k$、回転角 $\theta_k$ の方程式 (30)--(32) を与え、de Sitter 時空の厳密解 (33)--(35) を示す。
 de Sitter 以外の時空では厳密解が知られていない。
@@ -96,7 +96,8 @@ $\varphi_k = \pi/2 + \Delta$ と置いて 1 次まで展開すると $d\Delta/dN
 \end{itemize}
 $g$ の符号が変わった直後は、$\varphi_k$ がまだ前の固定点の近くにある。
 その間は $dr_k/dN = -|g|$ であり、$r_k$ は減る。
-前の固定点からのずれ $\Delta$ は小さいため、$\varphi_k$ が回り始めるまでに時間がかかり、その間の $r_k$ の減少が大きくなる。
+前の固定点からのずれ $\Delta$ は $d\Delta/dN = 2|g|\Delta$ で育つので、育つ速さは $\Delta$ 自身に比例する。
+したがって $\Delta$ が小さいほど $\varphi_k$ が回り始めるまでに時間がかかり、その間の $r_k$ の減少が大きくなる。
 付録 \ref{app:rot} では、$\varphi_k$ が回る間 $e^{2r_k}\sin2\varphi_k$ がほぼ保たれることを示し、減少量がホライズンを出てから $g$ が負になるまでの e-fold 数の約半分であることを導く。
 
 \subsection{量子ディスコード}
@@ -136,7 +137,7 @@ $c_s = 0.1$ で一定 & $k \to c_s k$ とした de Sitter の厳密解 & $1.2\ti
 
 厳密な USR の解は次のように得た。
 $z'/z = -c/\eta$ とすると、$c = 1$（de Sitter）と $c = -2$（$z \propto \eta^2$）のどちらでも $z''/z = 2/\eta^2$ であり、モード関数は同じ Bunch--Davies 解である。
-異なるのは運動量だけであり、$x = k\eta$ として Bogoliubov 係数
+$c$ が入るのは正準運動量 $p = v' - (z'/z)v$ のほうであり、$x = k\eta$ として Bogoliubov 係数
 \begin{equation}
 u_k = \tfrac12 e^{-ix}\left[2 - \frac{(2-c)i}{x} + \frac{c-1}{x^2}\right],\qquad
 w_k = \tfrac12 e^{ix}\left[\frac{1-c}{x^2} + \frac{ic}{x}\right]
@@ -175,12 +176,12 @@ Starobinsky の模型では、折れ目で勾配が $A_+$ から $A_-$ に急に
 \section{結果}
 \subsection{終点の値}
 表~\ref{tab:end} に各模型の終点の $r_k$ と $\delta_k$ を示す。
-比べる相手は、同じ $q$ での de Sitter の厳密解、または段差のない模型である。
+比べる相手は同じ $q$ での de Sitter の厳密解、または段差のない模型である。
 相対許容誤差を $10^{-8}$、$10^{-10}$、$10^{-12}$ と変えても、終点の $r_k$ の差は $4\times10^{-8}$ 以下であった。
 
 \begin{table}[!htb]
 \centering
-\caption{終点の $r_k$ と $\delta_k$。比べる相手の列は、同じ $q$ の de Sitter の厳密解、$c_s$ の段差では段差なしの模型である。}\label{tab:end}
+\caption{終点の $r_k$ と $\delta_k$。比べる相手の列は同じ $q$ の de Sitter の厳密解、$c_s$ の段差では段差なしの模型である。}\label{tab:end}
 \begin{tabular}{lrrrr}
 \toprule
 模型 & 終点の $\Nx$ & $r_k$ & 比べる相手の $r_k$ & $\delta_k$ \\
@@ -204,7 +205,7 @@ $m^2\phi^2$ では、$r_k$ が同じ $q$ の de Sitter より 4.74 大きくな�
 \subsection{\texorpdfstring{$g < 0$}{g < 0}：USR}
 図~\ref{fig:eps} に $\epsilon_H$ と $g$ を、図~\ref{fig:compare} に $r_k$ と $\delta_k$ を示す。
 USR に入ると $g \simeq -2$ となり、\ref{sec:superhorizon} 節のとおり $\varphi_k$ が $\pi/2$ から 0 へ回るまで $r_k$ が減った。
-USR の後は $g$ が正に戻るが、$\varphi_k$ は 0 の近くにあるので、$r_k$ は再び減る。
+USR の後は $g$ が正に戻るが、$\varphi_k$ は 0 の近くにある。このとき $\cos2\varphi_k \simeq 1$ なので \eqref{eq:r} は $dr_k/dN \simeq -g < 0$ となり、$r_k$ は再び減る。
 Starobinsky の模型では $r_k$ は $\Nx = 10.1$ で最小値 0.104 をとり、$\varphi_k$ が $\pi/2$ へ戻った後に再び増えた。
 終点の $r_k$ は de Sitter より Starobinsky の模型で 10.07、$\epsilon_H(N)$ を与える USR で 6.61 小さい。
 
@@ -260,7 +261,8 @@ $\omega = c_s k$ と $\omega = k$ の 2 つの定義は、パラメータ
 \rho = \frac12\ln\frac{1}{c_s}
 \end{equation}
 の Bogoliubov 変換 $a_{c_s k} = \cosh\rho\,a_k - \sinh\rho\,a^\dagger_{-k}$ で結ばれる（導出は付録 \ref{app:basis}）。
-この変換は $a_{\boldsymbol k}$ と $a^\dagger_{-\boldsymbol k}$ を混ぜるので、$\pm\boldsymbol k$ への系の分け方そのものを変える。
+この変換は $a_{\boldsymbol k}$ と $a^\dagger_{-\boldsymbol k}$ を混ぜる。
+このため、ディスコードを測る 2 つの部分系（$+\boldsymbol k$ と $-\boldsymbol k$）の取り方が $\omega$ によって変わり、同じ状態でも $r_k$ と $\delta_k$ の値が変わる。
 超ホライズンでは状態のスクイーズの向きと $\rho$ の向きがそろい、$r_{(\omega=k)} = r_{(\omega=c_sk)} + \rho$ となる。
 
 $\omega = c_s k$ で解いた状態を $(v_k, p_k)$ に戻し、$\omega = k$ で読み直して検証した（図~\ref{fig:basis}）。
@@ -270,7 +272,7 @@ $\omega = c_s k$ で解いた状態を $(v_k, p_k)$ に戻し、$\omega = k$ で
 \item 音速の段差では、段差での $r_k$ の増分は $\omega = k$ で 2.30394 であり、$\ln 10 = 2.30259$ と一致した。$\omega = c_s k$ の増分 1.15 との差は $\rho$ に等しい。
 \item $\delta_k$ は 2 つの定義で 3.32 ビット異なった。
 \end{itemize}
-$\omega = c_s k$ は、ホライズンの十分内側で $r_k \to 0$ となる唯一の選び方である。
+$\omega = c_s k$ はホライズンの十分内側で $r_k \to 0$ となる唯一の選び方である。
 本稿のほかの節はすべて $\omega = c_s k$ を用いた。
 
 \begin{figure}[!htb]
@@ -281,7 +283,9 @@ $\omega = c_s k$ は、ホライズンの十分内側で $r_k \to 0$ となる�
 
 \section{考察}
 \subsection{\texorpdfstring{$g$}{g} の形による分類}
-\eqref{eq:r}--\eqref{eq:theta} に入る背景の量は $q$ と $g$ だけであるから、模型の網羅は模型の数ではなく $g(N)$ の形で数えるべきである。
+\eqref{eq:r}--\eqref{eq:theta} に入る背景の量は $q$ と $g$ だけである。
+したがって、ポテンシャルが違う模型でも $g(N)$ の形が同じなら $r_k$ と $\varphi_k$ は同じように振る舞う。
+どこまで調べたかは、模型の数ではなく $g(N)$ の形の種類で数える。
 本稿で調べた形を表~\ref{tab:class} にまとめる。
 
 \begin{table}[!htb]
@@ -303,14 +307,14 @@ $g = 1$、$q$ だけ変化 & $c_s$ 一定 & de Sitter の解で $k \to c_s k$ \\
 \subsection{先行研究との比較}\label{sec:prior}
 Raveendran ら~\cite{Raveendran2022} は、変曲点をもつポテンシャルで USR を起こす模型について、$r$ と $\varphi$ を数値的に求めた。
 同論文の要旨は「スカラーのパワーが強まる波数でスクイーズが強まる」と述べており、本稿の「USR で $r_k$ が減る」と逆向きに見える。
-両者を照らした結果、次の 3 点から矛盾ではないと判断した。
+両者を照らし合わせた結果、次の 3 点から矛盾ではないと判断した。
 \begin{itemize}
 \item 角の定義が $\pi/2$ ずれる。同論文の付録 B は Bogoliubov 係数を $\tilde\beta = e^{i(2\varphi+\vartheta)}\sinh r$ と置き、本稿の \eqref{eq:A-param} の $w_k$ にある負号がない。このため同論文の $\varphi \to 0$ は本稿の $\varphi_k \to \pi/2$ に当たる。$c_s = 1$ なので演算子の定義（$\omega = k$）は同じである。
 \item 同論文の図 1 で USR の前にホライズンを出るモード（$k = 10^{10}\,\mathrm{Mpc}^{-1}$）は、$r$ が USR の間と USR の後の 2 回減る。本稿の Starobinsky の模型（図~\ref{fig:sb}）と同じ振る舞いである。
-\item 「強まる」は、USR の間にホライズンを出るモード（同図の $k = 10^{14}\,\mathrm{Mpc}^{-1}$）を含む、パワーが強まる波数についての記述である。このモードは $\varphi_k$ が $\pi/2$ に寄る前に $g < 0$ となり、そのまま安定点 $\varphi_k = 0$ の近くに入るので、$r_k$ は減らずに $dr_k/dN \simeq |g| = 2$ で増え、de Sitter の 1 を上回る。数値解では $\Nx = 0$ から $1$ の間に $r_k$ が 1.72 から 3.49 へ増えた。
+\item 「強まる」は USR の間にホライズンを出るモード（同図の $k = 10^{14}\,\mathrm{Mpc}^{-1}$）を含む、パワーが強まる波数についての記述である。このモードは $\varphi_k$ が $\pi/2$ に寄る前に $g < 0$ となり、そのまま安定点 $\varphi_k = 0$ の近くに入るので、$r_k$ は減らずに $dr_k/dN \simeq |g| = 2$ で増え、de Sitter の 1 を上回る。数値解では $\Nx = 0$ から $1$ の間に $r_k$ が 1.72 から 3.49 へ増えた。
 \end{itemize}
 確認のため、$\epsilon_H(N)$ を与える USR で $k$ の出る時点を変えて解いた（表~\ref{tab:prior}）。
-USR の間に出る $k$ では de Sitter より大きく、USR の前に出る $k$ では小さくなり、同論文の図 1 と定性的に一致した。
+USR の間に出る $k$ では終点の $r_k$ が de Sitter より大きく、USR の前に出る $k$ では小さくなり、同論文の図 1 と定性的に一致した。
 USR の 8 e-fold 前に出る $k$ では、USR の始まりから $\varphi_k = \pi/4$ までに $r_k$ が 3.47 減った。付録 \ref{app:rot} の見積もり $\tfrac12 \times 8 - \tfrac12\ln2 = 3.65$ に近い。
 
 \begin{table}[!htb]
@@ -348,7 +352,7 @@ USR を含む模型では、USR の前に出る $k$ の終点の $r_k$ は de Si
 
 \appendix
 \section{導出}\label{app:deriv}
-本付録では、本文で結果だけを示した式を導く。
+本付録では本文で結果だけを示した式を導く。
 A.1--A.4 は \eqref{eq:r}--\eqref{eq:g} を 2 次の作用から導く。
 A.5 以降は本文の各節の式を導く。
 \ref{app:rot} の回転中の保存量と \ref{app:basis} の一般式は本稿の筆者による導出である。2026 年 12 月 5 日に Web 検索で探した範囲では、同じ式を載せた文献は見つからなかった。
